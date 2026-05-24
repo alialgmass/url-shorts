@@ -108,7 +108,7 @@ function formatDate(dateString: string): string {
     });
 }
 
-const search = ref('');
+const search = ref((page.props as Record<string, unknown>).search as string | undefined ?? '');
 
 const debouncedSearch = useDebounceFn((value: string) => {
     router.get(
@@ -422,8 +422,9 @@ return;
                         variant="outline"
                         size="sm"
                         disabled
-                        v-html="pageLink.label"
-                    />
+                    >
+                        <span v-html="pageLink.label" />
+                    </Button>
                 </template>
             </div>
         </div>

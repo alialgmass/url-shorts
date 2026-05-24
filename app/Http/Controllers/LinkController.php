@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\LinkStoreRequest;
+use App\Http\Requests\LinkUpdateRequest;
 use App\Models\Link;
+use App\Services\LinkService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -10,49 +13,37 @@ use Inertia\Response;
 
 class LinkController extends Controller
 {
+    public function __construct(
+        private readonly LinkService $linkService
+    ) {}
+
     public function index(Request $request): Response
     {
-        $links = $request->user()
-            ->links()
-            ->when($request->search, function ($query, $search) {
-                $query->whereAny(['title', 'original_url', 'short_code'], 'like', "%{$search}%");
-            })
-            ->latest()
-            ->paginate(10)
-            ->withQueryString();
-        dd($links);
+        $search = $request->search;
 
         return Inertia::render('links/Link', [
-            'links' => $links,
+            'links' => $this->linkService->searchUserLinks(
+                $request->user(),
+                $search
+            ),
+            'search' => $search,
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(LinkStoreRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'title' => ['required', 'string', 'max:255'],
-            'original_url' => ['required', 'url', 'max:2048'],
-            'is_active' => ['boolean'],
-        ]);
-
-        $request->user()->links()->create($validated);
+        $this->linkService->create($request->user(), $request->validated());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Link created.')]);
 
         return back();
     }
 
-    public function update(Request $request, Link $link): RedirectResponse
+    public function update(LinkUpdateRequest $request, Link $link): RedirectResponse
     {
-        $this->authorize('update', $link);
 
-        $validated = $request->validate([
-            'title' => ['required', 'string', 'max:255'],
-            'original_url' => ['required', 'url', 'max:2048'],
-            'is_active' => ['boolean'],
-        ]);
 
-        $link->update($validated);
+        $this->linkService->update($link, $request->validated());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Link updated.')]);
 
@@ -61,9 +52,9 @@ class LinkController extends Controller
 
     public function destroy(Request $request, Link $link): RedirectResponse
     {
-        $this->authorize('delete', $link);
 
-        $link->delete();
+
+        $this->linkService->delete($link);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Link deleted.')]);
 
